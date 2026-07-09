@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Camera, VideoOff } from "lucide-react";
 
-export default function LiveWebcamPreview({ sessionActive }) {
+export default function LiveWebcamPreview({ cameraActive, cameraMetrics }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function LiveWebcamPreview({ sessionActive }) {
       }
     };
 
-    if (sessionActive) {
+    if (cameraActive) {
       startCamera();
     }
 
@@ -32,7 +32,7 @@ export default function LiveWebcamPreview({ sessionActive }) {
         stream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [sessionActive]);
+  }, [cameraActive]);
 
   return (
     <section className="surface-card p-6 sm:p-8">
@@ -46,8 +46,8 @@ export default function LiveWebcamPreview({ sessionActive }) {
           </p>
         </div>
         <span className="status-pill self-start">
-          <span className={`status-dot ${sessionActive ? "active" : ""}`} />
-          {sessionActive ? "Camera requested" : "Waiting for session"}
+          <span className={`status-dot ${cameraActive ? "active" : ""}`} />
+          {cameraActive ? "Camera active" : "Waiting for capture"}
         </span>
       </div>
 
@@ -61,22 +61,27 @@ export default function LiveWebcamPreview({ sessionActive }) {
           className="h-[260px] w-full object-cover sm:h-[360px]"
         />
 
-        {!sessionActive && (
+        {!cameraActive && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/88 p-6 text-center text-white">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/12">
               <VideoOff size={27} aria-hidden="true" />
             </span>
-            <p className="text-lg font-bold">Preview starts with a session</p>
+            <p className="text-lg font-bold">Preview starts when capture is active</p>
             <p className="max-w-sm text-sm text-white/68">
-              Start analysis to request camera access for fatigue feature extraction.
+              Camera access is requested only during a recording window for fatigue feature extraction.
             </p>
           </div>
         )}
 
-        {sessionActive && (
+        {cameraActive ? (
           <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-sm font-bold text-white backdrop-blur">
             <Camera size={15} aria-hidden="true" />
             Live
+          </div>
+        ) : (
+          <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-white/12 px-3 py-1.5 text-sm font-bold text-slate-200 backdrop-blur">
+            <VideoOff size={15} aria-hidden="true" />
+            Idle
           </div>
         )}
       </div>

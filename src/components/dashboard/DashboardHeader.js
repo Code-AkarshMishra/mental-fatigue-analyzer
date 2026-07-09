@@ -7,16 +7,15 @@ export default function DashboardHeader({ sessionActive, formattedTime }) {
         <div className="max-w-3xl">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/16 px-4 py-2 text-sm font-bold backdrop-blur">
             <Activity size={16} aria-hidden="true" />
-            Cognitive Load Detection
+            Focus & Fatigue Check
           </span>
 
           <h1 className="mt-5 text-4xl font-black leading-tight text-white sm:text-5xl lg:text-6xl">
-            Mental Fatigue Analysis Dashboard
+            Your calm focus companion
           </h1>
 
           <p className="mt-5 max-w-2xl text-base text-white/86 sm:text-lg">
-            Monitor focus, workload, typing behavior, mouse activity and
-            privacy-first facial indicators in real time.
+            We gently track your focus patterns and highlight when a short reset could help you feel better.
           </p>
         </div>
 
@@ -31,21 +30,21 @@ export default function DashboardHeader({ sessionActive, formattedTime }) {
                   sessionActive ? "bg-emerald-300" : "bg-white/45"
                 }`}
               />
-              {sessionActive ? "Running" : "Not Started"}
+              {sessionActive ? "Active" : "Ready"}
             </span>
           </div>
 
           <div className="mt-7 border-t border-white/18 pt-5">
             <p className="flex items-center gap-2 text-sm font-semibold text-white/72">
               <Clock3 size={16} aria-hidden="true" />
-              Duration
+              Time in session
             </p>
             <h2 className="mt-2 text-4xl font-black text-white">{formattedTime}</h2>
           </div>
 
           <div className="mt-6 flex items-center gap-3 rounded-2xl bg-white/12 p-3 text-sm text-white/82">
             <ShieldCheck size={18} aria-hidden="true" />
-            <span>Privacy-first signal collection</span>
+            <span>Private, lightweight support while you work</span>
           </div>
         </div>
       </div>

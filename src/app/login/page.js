@@ -91,6 +91,13 @@ export default function LoginPage() {
                 Login
               </button>
             </form>
+
+            <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
+              New to NeuroTrack?{" "}
+              <Link className="font-bold text-[var(--primary)] hover:text-[var(--primary-hover)]" href="/register">
+                Create an account
+              </Link>
+            </p>
           </section>
         </div>
       </div>

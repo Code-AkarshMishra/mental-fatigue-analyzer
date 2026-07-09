@@ -19,7 +19,17 @@ export default function WebcamMetrics({ webcamMetrics }) {
         />
         <Metric title="Camera" value={webcamMetrics.cameraActive ? "Active" : "Inactive"} />
         <Metric title="Snapshots" value={webcamMetrics.snapshotCount} />
-        <Metric title="Last Capture" value={webcamMetrics.lastCaptureTime || "-"} />
+        <Metric title="Last Reason" value={webcamMetrics.lastCaptureReason || "-"} />
+        <Metric
+          title="Frame Signal"
+          value={
+            webcamMetrics.lastFrameSummary?.likelyUsableFrame
+              ? "Usable"
+              : webcamMetrics.lastFrameSummary
+              ? "Low light"
+              : "-"
+          }
+        />
       </div>
     </section>
   );

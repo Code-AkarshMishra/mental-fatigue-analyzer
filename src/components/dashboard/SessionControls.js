@@ -1,6 +1,11 @@
 import { Download, Play, Square } from "lucide-react";
 
-export default function SessionControls({ sessionActive, startSession, stopSession }) {
+export default function SessionControls({
+  sessionActive,
+  startSession,
+  stopSession,
+  downloadReport,
+}) {
   return (
     <div className="surface-card p-6 sm:p-8">
       <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
@@ -12,8 +17,7 @@ export default function SessionControls({ sessionActive, startSession, stopSessi
           </h2>
 
           <p className="mt-3 max-w-xl text-[var(--text-secondary)]">
-            Start a monitoring session to collect keyboard, mouse and fatigue
-            related behavioral signals.
+            Start a session to understand your focus level, fatigue risk and how your work feels over time.
           </p>
         </div>
 
@@ -30,7 +34,7 @@ export default function SessionControls({ sessionActive, startSession, stopSessi
             </button>
           )}
 
-          <button className="btn-secondary" type="button">
+          <button className="btn-secondary" type="button" onClick={downloadReport}>
             <Download size={18} aria-hidden="true" />
             <span>Download Report</span>
           </button>

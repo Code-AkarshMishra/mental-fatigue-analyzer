@@ -5,10 +5,11 @@ export default function MouseMetrics({ mouseMetrics }) {
     <section className="surface-card p-6 sm:p-8">
       <SectionTitle icon={MousePointer2} title="Mouse Metrics" />
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Metric title="Position X" value={mouseMetrics.x} />
         <Metric title="Position Y" value={mouseMetrics.y} />
         <Metric title="Clicks" value={mouseMetrics.clickCount} />
+        <Metric title="Moves" value={mouseMetrics.movementEvents} />
         <Metric title="Distance" value={mouseMetrics.totalDistance} />
         <Metric title="Idle Time" value={`${mouseMetrics.idleTime}s`} />
       </div>

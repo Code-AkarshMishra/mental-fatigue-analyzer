@@ -112,6 +112,13 @@ export default function RegisterPage() {
                 Create Account
               </button>
             </form>
+
+            <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
+              Already registered?{" "}
+              <Link className="font-bold text-[var(--primary)] hover:text-[var(--primary-hover)]" href="/login">
+                Login
+              </Link>
+            </p>
           </section>
         </div>
       </div>

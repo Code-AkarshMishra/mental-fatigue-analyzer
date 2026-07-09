@@ -5,10 +5,11 @@ export default function KeyboardMetrics({ keyboardMetrics }) {
     <section className="surface-card p-6 sm:p-8">
       <SectionTitle icon={Keyboard} title="Keyboard Metrics" />
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric title="Keystrokes" value={keyboardMetrics.totalKeystrokes} />
         <Metric title="Backspaces" value={keyboardMetrics.backspaceCount} />
-        <Metric title="Typing Speed" value={keyboardMetrics.typingSpeed} />
+        <Metric title="Keys / Minute" value={keyboardMetrics.typingSpeed} />
+        <Metric title="Words / Minute" value={keyboardMetrics.wordsPerMinute} />
         <Metric title="Avg Interval" value={`${keyboardMetrics.averageInterval} ms`} />
       </div>
     </section>
