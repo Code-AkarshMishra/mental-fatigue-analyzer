@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { jsPDF } from "jspdf";
 
 import ActivityPrompt from "@/components/dashboard/ActivityPrompt";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
@@ -167,12 +168,11 @@ export default function DashboardPage() {
     const storedEvents = window.localStorage.getItem(STORAGE_KEY);
     return storedEvents ? JSON.parse(storedEvents) : [];
   });
-  const [browserStatus, setBrowserStatus] = useState(() => {
-    if (typeof document === "undefined") return "Visible";
-    return document.hidden ? "Background tab" : "Visible";
-  });
+  const [browserStatus, setBrowserStatus] = useState("Visible");
   const [webcamTrigger, setWebcamTrigger] = useState(0);
   const [wellnessNudgeOpen, setWellnessNudgeOpen] = useState(false);
+  const [sessionStartAt, setSessionStartAt] = useState(null);
+  const [sessionEndAt, setSessionEndAt] = useState(null);
   const [lastSessionSummary, setLastSessionSummary] = useState(null);
   const lastPromptAtRef = useRef(0);
   const lastWellnessAtRef = useRef(0);
@@ -204,9 +204,12 @@ export default function DashboardPage() {
   }, []);
 
   const startSession = () => {
+    const now = new Date().toISOString();
     setSessionActive(true);
     setLastSessionSummary(null);
     setActivityPromptOpen(true);
+    setSessionStartAt(now);
+    setSessionEndAt(null);
     setBrowserStatus(document.hidden ? "Background tab" : "Visible");
     lastCameraCheckAtRef.current = Date.now();
     setWebcamTrigger((value) => value + 1);
@@ -214,10 +217,12 @@ export default function DashboardPage() {
       type: "session_started",
       role,
       task,
+      timestamp: now,
     });
   };
 
   const stopSession = () => {
+    const now = new Date().toISOString();
     setLastSessionSummary({
       durationFormatted: sessionTimer.formattedTime,
       durationSeconds: sessionTimer.seconds,
@@ -226,16 +231,20 @@ export default function DashboardPage() {
       engagementState: engagement.engagementState,
       role,
       task,
+      sessionStartAt,
+      sessionEndAt: now,
     });
     appendEvent({
       type: "session_stopped",
       role,
       task,
       durationSeconds: sessionTimer.seconds,
+      timestamp: now,
     });
     setSessionActive(false);
     setActivityPromptOpen(false);
     setWellnessNudgeOpen(false);
+    setSessionEndAt(now);
     sessionTimer.resetTimer();
   };
 
@@ -247,17 +256,68 @@ export default function DashboardPage() {
       lastCaptureTime: webcamTracker.metrics.lastCaptureTime,
       lastCaptureReason: webcamTracker.metrics.lastCaptureReason,
       lastFrameSummary: webcamTracker.metrics.lastFrameSummary,
+      estimatedCaptureSeconds: webcamTracker.metrics.snapshotCount * 10,
+      cameraEventCount: events.filter((event) => /camera/.test(event.type)).length,
     };
+
+    const productivityStatus = engagement.productivityScore >= 80
+      ? "High productivity"
+      : engagement.productivityScore >= 50
+      ? "Moderate productivity"
+      : "Low productivity";
+
+    const mentalStatus = engagement.fatigueRisk === "High"
+      ? "Elevated fatigue"
+      : engagement.fatigueRisk === "Elevated"
+      ? "Mildly tired"
+      : "Stable focus";
+
+    const userName = "Guest user";
+
+    const metricSamples = events
+      .filter((event) => event.type === "metrics_sample")
+      .map((event) => ({
+        timestamp: event.timestamp,
+        productivityScore: event.engagement.productivityScore,
+        fatigueRisk: event.engagement.fatigueRisk,
+        keyPresses: event.keyboard.totalKeystrokes,
+        wordsPerMinute: event.keyboard.wordsPerMinute,
+        mouseMovement: event.mouse.movementEvents,
+      }));
 
     return {
       exportedAt: new Date().toISOString(),
+      reportId: `NR-${Date.now()}`,
       role,
       task,
       browserStatus,
       sessionActive,
+      userName,
+      user: {
+        name: userName,
+        role,
+        task,
+        mentalStatus,
+        productivityStatus,
+      },
+      environment: {
+        device: typeof navigator !== "undefined" ? navigator.platform || "Unknown" : "Unknown",
+        browser: typeof navigator !== "undefined" ? navigator.userAgent : "Unknown",
+      },
       session: {
         seconds: sessionTimer.seconds,
         formattedTime: sessionTimer.formattedTime,
+        startedAt: sessionStartAt,
+        endedAt: sessionEndAt || new Date().toISOString(),
+        activeWorkingTime: Math.max(0, sessionTimer.seconds - mouseMetrics.idleTime),
+        idleTime: mouseMetrics.idleTime,
+        breakTime: Math.max(0, mouseMetrics.idleTime - 30),
+        totalFocusTime: Math.max(0, sessionTimer.seconds - mouseMetrics.idleTime),
+        lineSummary: events.slice(-30).map((event) => ({
+          at: event.timestamp,
+          type: event.type,
+          detail: event.reason || event.status || event.engagement?.engagementState || null,
+        })),
       },
       keyboard: keyboardMetrics,
       mouse: mouseMetrics,
@@ -267,21 +327,24 @@ export default function DashboardPage() {
         overview: {
           role,
           task,
+          mentalStatus,
+          productivityStatus,
           criteria: standards.description,
           scoringSignals: standards.scoring,
           productivityNotes: `Productivity is judged using typing pace, mouse movement, idle time, and fatigue signals for ${task}.`,
         },
         whatIsTracked: [
-          "Keyboard activity including total key presses and backspaces",
+          "Keyboard activity including total key presses, backspaces, and typing speed",
           "Typing pace measured as words per minute and average key interval",
-          "Mouse movement activity and movement intensity",
-          "Camera-based fatigue checks when permission is available",
+          "Mouse movement activity, clicks, and idle time",
+          "Camera-based fatigue checks during short capture windows",
         ],
         whatMightPause: [
           "The browser cannot observe keystrokes or mouse movement outside the browser environment",
           "If the tab or window is not active, only browser-visible activity will be captured",
           "Camera checks may pause or fail without user permission or device availability",
         ],
+        productivityGraph: metricSamples,
         timeline: events.slice(-30),
       },
     };
@@ -289,16 +352,262 @@ export default function DashboardPage() {
 
   const downloadReport = () => {
     const payload = buildDetailedReport();
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
+    const doc = new jsPDF({ format: "a4", unit: "pt" });
+    const margin = 40;
+    let y = 50;
+
+    const addFooter = (pageNum) => {
+      const footerY = 780;
+      doc.setFontSize(9);
+      doc.setTextColor("#6b7280");
+      doc.text(`Generated by Mental Fatigue Analyzer`, margin, footerY);
+      doc.text(`Page ${pageNum}`, 555, footerY, { align: "right" });
+    };
+
+    const addCard = (x, yPos, width, height, title, value, color) => {
+      doc.setFillColor(color);
+      doc.roundedRect(x, yPos, width, height, 8, 8, "F");
+      doc.setFontSize(10);
+      doc.setTextColor("#ffffff");
+      doc.text(title, x + 12, yPos + 20);
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text(value, x + 12, yPos + 42);
+      doc.setFont("helvetica", "normal");
+    };
+
+    doc.setFillColor("#1d4ed8");
+    doc.rect(0, 0, 595, 110, "F");
+    doc.setFontSize(24);
+    doc.setTextColor("#ffffff");
+    doc.text("Mental Fatigue Analysis Report", margin, 70);
+    doc.setFontSize(10);
+    doc.text(`Generated On: ${new Date(payload.exportedAt).toLocaleString()}`, margin, 90);
+    doc.text(`Session ID: ${payload.reportId}`, margin + 300, 90);
+
+    y = 140;
+    doc.setFontSize(12);
+    doc.setTextColor("#111827");
+    doc.text("User Information", margin, y);
+    y += 18;
+    doc.setFontSize(10);
+    doc.text(`Name: ${payload.user.name}`, margin, y);
+    doc.text(`Role: ${payload.user.role}`, margin + 260, y);
+    y += 16;
+    doc.text(`Task: ${payload.task}`, margin, y);
+    doc.text(`Device: ${payload.environment.device}`, margin + 260, y);
+    y += 16;
+    doc.text(`Browser/App: ${payload.environment.browser}`, margin, y, { maxWidth: 520 });
+    y += 16;
+    doc.text(`Report Generated: ${new Date(payload.exportedAt).toLocaleString()}`, margin, y);
+    y += 30;
+
+    doc.setFontSize(12);
+    doc.text("Session Summary", margin, y);
+    y += 18;
+    const summaryRows = [
+      [`Start Time`, payload.session.startedAt || "N/A"],
+      [`End Time`, payload.session.endedAt || "N/A"],
+      [`Total Duration`, payload.session.formattedTime],
+      [`Active Working Time`, `${payload.session.activeWorkingTime}s`],
+      [`Idle Time`, `${payload.session.idleTime}s`],
+      [`Break Time`, `${payload.session.breakTime}s`],
+      [`Total Focus Time`, `${payload.session.totalFocusTime}s`],
+    ];
+    doc.setFontSize(10);
+    summaryRows.forEach(([label, value]) => {
+      doc.text(`${label}:`, margin, y);
+      doc.text(`${value}`, margin + 140, y);
+      y += 14;
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `neurotrack-session-${Date.now()}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    y += 10;
+
+    doc.setFontSize(12);
+    doc.text("Overall Performance", margin, y);
+    y += 20;
+    addCard(margin, y, 125, 70, "Productivity Score", `${payload.engagement.productivityScore}%`, "#22c55e");
+    addCard(margin + 135, y, 125, 70, "Cognitive Load", payload.engagement.engagementState || "N/A", "#f59e0b");
+    addCard(margin + 270, y, 125, 70, "Fatigue Risk", payload.engagement.fatigueRisk || "N/A", "#ef4444");
+    addCard(margin + 405, y, 125, 70, "Attention", payload.engagement.engagementState || "N/A", "#3b82f6");
+    y += 90;
+
+    doc.setFontSize(12);
+    doc.text("Task Information", margin, y);
+    y += 18;
+    doc.setFontSize(10);
+    doc.text(`Selected Task: ${payload.task}`, margin, y);
+    y += 14;
+    doc.text("Evaluation Standard Used:", margin, y);
+    y += 14;
+    payload.report.overview.scoringSignals.forEach((item) => {
+      doc.text(`• ${item}`, margin + 10, y);
+      y += 14;
+    });
+    y += 10;
+    doc.text(`Performance Level: ${payload.user.productivityStatus}`, margin, y);
+    y += 24;
+
+    doc.setFontSize(12);
+    doc.text("Keyboard & Mouse Analytics", margin, y);
+    y += 18;
+    const analyticsRows = [
+      [`Total Key Press Count`, payload.keyboard.totalKeystrokes],
+      [`Typing Speed (WPM)`, payload.keyboard.wordsPerMinute],
+      [`Typing Speed (KPM)`, Math.round(payload.keyboard.wordsPerMinute * 5)],
+      [`Total Mouse Movement`, payload.mouse.totalDistance],
+      [`Mouse Click Count`, payload.mouse.clickCount],
+      [`Idle Events`, payload.mouse.idleTime],
+    ];
+    analyticsRows.forEach(([label, value]) => {
+      doc.text(`${label}:`, margin, y);
+      doc.text(`${value}`, margin + 210, y);
+      y += 14;
+    });
+    y += 20;
+
+    doc.setFontSize(12);
+    doc.text("Camera Analysis", margin, y);
+    y += 18;
+    const cameraRows = [
+      [`Face Detection Status`, payload.webcam.permissionGranted ? "Available" : "Not available"],
+      [`Blink Rate`, "Unavailable"],
+      [`Eye Tracking Status`, "Unavailable"],
+      [`Head Pose`, "Unavailable"],
+      [`Yawning Detection`, "Unavailable"],
+      [`Camera Confidence`, payload.webcam.cameraActive ? "Active" : "Idle"],
+    ];
+    cameraRows.forEach(([label, value]) => {
+      doc.text(`${label}:`, margin, y);
+      doc.text(`${value}`, margin + 220, y);
+      y += 14;
+    });
+    y += 20;
+
+    doc.setFontSize(12);
+    doc.text("AI Analysis", margin, y);
+    y += 18;
+    const aiRows = [
+      [`Productivity Status`, payload.user.productivityStatus],
+      [`Fatigue Status`, payload.user.mentalStatus],
+      [`Cognitive Load Level`, payload.engagement.engagementState || "N/A"],
+      [`Attention Level`, payload.engagement.engagementState || "N/A"],
+      [`Burnout Risk`, payload.engagement.fatigueRisk || "N/A"],
+      [`Focus Stability`, payload.user.productivityStatus],
+    ];
+    aiRows.forEach(([label, value]) => {
+      doc.text(`${label}:`, margin, y);
+      doc.text(`${value}`, margin + 220, y);
+      y += 14;
+    });
+    y += 24;
+
+    if (y + 220 > 760) {
+      addFooter(1);
+      doc.addPage();
+      y = 50;
+    }
+
+    doc.setFontSize(12);
+    doc.text("Productivity Timeline", margin, y);
+    y += 18;
+    const graphItems = payload.report.productivityGraph.length > 0 ? payload.report.productivityGraph : [{ productivityScore: 0 }, { productivityScore: 0 }];
+    const graphWidth = 515;
+    const graphHeight = 110;
+    const graphX = margin;
+    const graphY = y;
+    doc.setDrawColor("#d1d5db");
+    doc.rect(graphX, graphY, graphWidth, graphHeight);
+    const pointSpacing = graphWidth / Math.max(graphItems.length - 1, 1);
+    const scores = graphItems.map((item) => item.productivityScore || 0);
+    const maxScore = Math.max(...scores, 100);
+    const minScore = Math.min(...scores, 0);
+    const range = Math.max(maxScore - minScore, 10);
+    doc.setDrawColor("#2563eb");
+    doc.setLineWidth(2);
+    let prev = null;
+    graphItems.forEach((item, index) => {
+      const xPos = graphX + index * pointSpacing;
+      const yPos = graphY + graphHeight - ((item.productivityScore - minScore) / range) * graphHeight;
+      if (prev) {
+        doc.line(prev.x, prev.y, xPos, yPos);
+      }
+      prev = { x: xPos, y: yPos };
+      doc.circle(xPos, yPos, 2, "F");
+    });
+    y += graphHeight + 24;
+
+    doc.setFontSize(12);
+    doc.text("Activity Timeline", margin, y);
+    y += 18;
+    const timelineItems = payload.session.lineSummary.slice(-6);
+    timelineItems.forEach((item) => {
+      const time = item.at ? item.at.substring(11, 19) : "--:--:--";
+      const detail = item.detail ? ` - ${item.detail}` : "";
+      doc.setFontSize(10);
+      doc.text(`${time} ${item.type}${detail}`, margin, y);
+      y += 14;
+    });
+    y += 20;
+
+    if (y + 120 > 780) {
+      addFooter(2);
+      doc.addPage();
+      y = 50;
+    }
+
+    doc.setFontSize(12);
+    doc.text("Task-wise Evaluation Criteria", margin, y);
+    y += 18;
+    payload.report.overview.scoringSignals.forEach((item) => {
+      doc.setFontSize(10);
+      doc.text(`• ${item}`, margin + 10, y);
+      y += 14;
+    });
+    y += 18;
+
+    doc.setFontSize(12);
+    doc.text("AI Recommendations", margin, y);
+    y += 18;
+    const recommendations = [
+      "Take a 5-minute break.",
+      "Reduce continuous screen time.",
+      "Maintain hydration.",
+      "Continue working (Low Fatigue).",
+      "Try the Pomodoro Technique.",
+      "Perform eye relaxation exercises.",
+    ];
+    recommendations.forEach((recommendation) => {
+      doc.setFontSize(10);
+      doc.text(`• ${recommendation}`, margin + 10, y);
+      y += 14;
+    });
+    y += 20;
+
+    doc.setFontSize(9);
+    doc.setTextColor("#6b7280");
+    doc.text("Report generated by Mental Fatigue Analyzer", margin, y);
+    doc.text(`AI Analysis Version: 1.0`, margin + 260, y);
+    y += 12;
+    doc.text("Data privacy note: Session data is analyzed locally and exported securely.", margin, y);
+    y += 12;
+    doc.text(`Report generated: ${new Date(payload.exportedAt).toLocaleString()}`, margin, y);
+
+    const pageCount = doc.getNumberOfPages();
+    for (let page = 1; page <= pageCount; page += 1) {
+      doc.setPage(page);
+      doc.setFontSize(9);
+      doc.setTextColor("#6b7280");
+      doc.text(`Page ${page} of ${pageCount}`, 555, 790, { align: "right" });
+    }
+
+    doc.save(`MentalFatigueReport-${Date.now()}.pdf`);
   };
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      setBrowserStatus(document.hidden ? "Background tab" : "Visible");
+    }
+  }, []);
 
   useEffect(() => {
     if (!sessionActive) return;
