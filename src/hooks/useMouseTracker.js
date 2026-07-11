@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { normalizeExtensionMessage } from "@/services/browserExtensionBridge";
 
 export default function useMouseTracker(isTracking) {
   const [metrics, setMetrics] = useState({
@@ -19,6 +20,7 @@ export default function useMouseTracker(isTracking) {
   const totalDistanceRef = useRef(0);
   const clickCountRef = useRef(0);
   const movementEventsRef = useRef(0);
+  const extensionActiveRef = useRef(false);
 
   useEffect(() => {
     if (!isTracking) return;
@@ -26,6 +28,8 @@ export default function useMouseTracker(isTracking) {
     lastMoveTimeRef.current = Date.now();
 
     const handleMove = (event) => {
+      if (extensionActiveRef.current) return;
+
       const now = Date.now();
       const currentPosition = {
         x: event.clientX ?? 0,
@@ -60,6 +64,8 @@ export default function useMouseTracker(isTracking) {
     };
 
     const handleClick = () => {
+      if (extensionActiveRef.current) return;
+
       clickCountRef.current += 1;
       lastMoveTimeRef.current = Date.now();
 
@@ -68,6 +74,50 @@ export default function useMouseTracker(isTracking) {
         clickCount: clickCountRef.current,
         idleTime: 0,
         lastActivityAt: Date.now(),
+      }));
+    };
+
+    const handleExtensionMessage = (event) => {
+      if (!isTracking) return;
+      const normalized = normalizeExtensionMessage(event.data);
+      if (!normalized?.mouse) return;
+
+      extensionActiveRef.current = true;
+      const extensionMouse = normalized.mouse;
+      const extensionMovements = Number(extensionMouse.movementEvents ?? 0);
+      const extensionClicks = Number(extensionMouse.clickCount ?? 0);
+      const extensionDistance = Number(extensionMouse.totalDistance ?? 0);
+      const extensionLastPosition = extensionMouse.lastPosition;
+      const extensionLastActivityAt = Number(extensionMouse.lastActivityAt ?? 0);
+
+      if (extensionMovements > movementEventsRef.current) {
+        movementEventsRef.current = extensionMovements;
+      }
+      if (extensionClicks > clickCountRef.current) {
+        clickCountRef.current = extensionClicks;
+      }
+      if (extensionDistance > totalDistanceRef.current) {
+        totalDistanceRef.current = extensionDistance;
+      }
+      if (extensionLastPosition) {
+        lastPositionRef.current = {
+          x: extensionLastPosition.x ?? 0,
+          y: extensionLastPosition.y ?? 0,
+        };
+      }
+      if (extensionLastActivityAt > lastMoveTimeRef.current) {
+        lastMoveTimeRef.current = extensionLastActivityAt;
+      }
+
+      setMetrics((prev) => ({
+        ...prev,
+        x: extensionLastPosition?.x ?? prev.x,
+        y: extensionLastPosition?.y ?? prev.y,
+        clickCount: clickCountRef.current,
+        movementEvents: movementEventsRef.current,
+        totalDistance: Math.round(totalDistanceRef.current),
+        idleTime: 0,
+        lastActivityAt: extensionLastActivityAt || Date.now(),
       }));
     };
 
@@ -87,6 +137,7 @@ export default function useMouseTracker(isTracking) {
     document.addEventListener("mousemove", handleMove, true);
     document.addEventListener("mousedown", handleClick, true);
     document.addEventListener("click", handleClick, true);
+    window.addEventListener("message", handleExtensionMessage);
 
     return () => {
       window.removeEventListener("mousemove", handleMove, true);
@@ -95,6 +146,7 @@ export default function useMouseTracker(isTracking) {
       document.removeEventListener("mousemove", handleMove, true);
       document.removeEventListener("mousedown", handleClick, true);
       document.removeEventListener("click", handleClick, true);
+      window.removeEventListener("message", handleExtensionMessage);
       clearInterval(idleInterval);
     };
   }, [isTracking]);

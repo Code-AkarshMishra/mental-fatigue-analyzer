@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { jsPDF } from "jspdf";
 
+import { EXTENSION_SOURCE } from "@/services/browserExtensionBridge";
+
 import ActivityPrompt from "@/components/dashboard/ActivityPrompt";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import LiveWebcamPreview from "@/components/dashboard/LiveWebcamPreview";
@@ -10,6 +12,7 @@ import ProductivitySummary from "@/components/dashboard/ProductivitySummary";
 import SessionSummary from "@/components/dashboard/SessionSummary";
 import SessionControls from "@/components/dashboard/SessionControls";
 import WellnessNudge from "@/components/dashboard/WellnessNudge";
+import InstallExtensionModal from "@/components/dashboard/InstallExtensionModal";
 
 import useKeyboardTracker from "@/hooks/useKeyboardTracker";
 import useMouseTracker from "@/hooks/useMouseTracker";
@@ -174,6 +177,8 @@ export default function DashboardPage() {
   const [sessionStartAt, setSessionStartAt] = useState(null);
   const [sessionEndAt, setSessionEndAt] = useState(null);
   const [lastSessionSummary, setLastSessionSummary] = useState(null);
+  const [extensionConnected, setExtensionConnected] = useState(false);
+  const [extensionModalOpen, setExtensionModalOpen] = useState(false);
   const lastPromptAtRef = useRef(0);
   const lastWellnessAtRef = useRef(0);
   const lastCameraCheckAtRef = useRef(0);
@@ -219,6 +224,9 @@ export default function DashboardPage() {
       task,
       timestamp: now,
     });
+    if (typeof window !== "undefined") {
+      window.postMessage({ type: "neurotrack-extension:start-session" }, "*");
+    }
   };
 
   const stopSession = () => {
@@ -246,6 +254,9 @@ export default function DashboardPage() {
     setWellnessNudgeOpen(false);
     setSessionEndAt(now);
     sessionTimer.resetTimer();
+    if (typeof window !== "undefined") {
+      window.postMessage({ type: "neurotrack-extension:stop-session" }, "*");
+    }
   };
 
   const buildDetailedReport = () => {
@@ -605,8 +616,29 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (typeof document !== "undefined") {
-      setBrowserStatus(document.hidden ? "Background tab" : "Visible");
+      const updateStatus = () => {
+        setBrowserStatus(document.hidden ? "Background tab" : "Visible");
+      };
+      const t = setTimeout(updateStatus, 0);
+      return () => clearTimeout(t);
     }
+  }, []);
+
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleExtensionMessage = (event) => {
+      const isExtensionSignal = event?.data?.source === EXTENSION_SOURCE || event?.data?.type?.includes("neurotrack-extension");
+      if (isExtensionSignal) {
+        setExtensionConnected(true);
+      }
+    };
+
+    window.addEventListener("message", handleExtensionMessage);
+    window.postMessage({ type: "neurotrack-extension:ping" }, "*");
+
+    return () => window.removeEventListener("message", handleExtensionMessage);
   }, []);
 
   useEffect(() => {
@@ -788,7 +820,27 @@ export default function DashboardPage() {
           startSession={startSession}
           stopSession={stopSession}
           downloadReport={downloadReport}
+          onInstallExtension={() => setExtensionModalOpen(true)}
         />
+
+        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/70 px-5 py-4 text-sm text-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <p className="font-semibold text-white flex items-center gap-2">
+              <span className={`h-2.5 w-2.5 rounded-full ${extensionConnected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              Browser extension bridge: {extensionConnected ? "Connected" : "Waiting for extension"}
+            </p>
+            <p className="mt-1.5 text-slate-400 leading-relaxed">
+              Real-time keyboard and mouse activity from the browser will be merged into this session once the extension is installed.
+            </p>
+          </div>
+          <button 
+            type="button" 
+            onClick={() => setExtensionModalOpen(true)}
+            className="rounded-xl bg-blue-600 hover:bg-blue-500 transition px-4 py-2.5 text-xs font-bold text-white shadow-sm shrink-0 self-start md:self-auto"
+          >
+            How to Install Extension
+          </button>
+        </div>
 
         <ProductivitySummary
           role={role}
@@ -848,6 +900,10 @@ export default function DashboardPage() {
             task,
           });
         }}
+      />
+      <InstallExtensionModal
+        open={extensionModalOpen}
+        onDismiss={() => setExtensionModalOpen(false)}
       />
     </main>
   );

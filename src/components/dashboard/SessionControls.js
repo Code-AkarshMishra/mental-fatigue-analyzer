@@ -1,10 +1,11 @@
-import { Download, Play, Square } from "lucide-react";
+import { Download, Play, Puzzle, Square } from "lucide-react";
 
 export default function SessionControls({
   sessionActive,
   startSession,
   stopSession,
   downloadReport,
+  onInstallExtension,
 }) {
   return (
     <div className="surface-card p-6 sm:p-8">
@@ -33,6 +34,11 @@ export default function SessionControls({
               <span>Stop Session</span>
             </button>
           )}
+
+          <button className="btn-secondary" type="button" onClick={onInstallExtension}>
+            <Puzzle size={18} aria-hidden="true" />
+            <span>Install Extension</span>
+          </button>
 
           <button className="btn-secondary" type="button" onClick={downloadReport}>
             <Download size={18} aria-hidden="true" />
