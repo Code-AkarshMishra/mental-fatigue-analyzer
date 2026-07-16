@@ -77,6 +77,20 @@ export default function useMouseTracker(isTracking) {
       }));
     };
 
+    const handleScroll = () => {
+      if (extensionActiveRef.current) return;
+
+      movementEventsRef.current += 1;
+      lastMoveTimeRef.current = Date.now();
+
+      setMetrics((prev) => ({
+        ...prev,
+        idleTime: 0,
+        lastActivityAt: Date.now(),
+        movementEvents: movementEventsRef.current,
+      }));
+    };
+
     const handleExtensionMessage = (event) => {
       if (!isTracking) return;
       const normalized = normalizeExtensionMessage(event.data);
@@ -134,18 +148,22 @@ export default function useMouseTracker(isTracking) {
     window.addEventListener("mousemove", handleMove, true);
     window.addEventListener("mousedown", handleClick, true);
     window.addEventListener("click", handleClick, true);
+    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     document.addEventListener("mousemove", handleMove, true);
     document.addEventListener("mousedown", handleClick, true);
     document.addEventListener("click", handleClick, true);
+    document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("message", handleExtensionMessage);
 
     return () => {
       window.removeEventListener("mousemove", handleMove, true);
       window.removeEventListener("mousedown", handleClick, true);
       window.removeEventListener("click", handleClick, true);
+      window.removeEventListener("scroll", handleScroll, { capture: true });
       document.removeEventListener("mousemove", handleMove, true);
       document.removeEventListener("mousedown", handleClick, true);
       document.removeEventListener("click", handleClick, true);
+      document.removeEventListener("scroll", handleScroll, { capture: true });
       window.removeEventListener("message", handleExtensionMessage);
       clearInterval(idleInterval);
     };

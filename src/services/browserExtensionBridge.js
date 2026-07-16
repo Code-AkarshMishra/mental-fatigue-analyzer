@@ -17,10 +17,12 @@ export function normalizeExtensionMessage(payload) {
   const messagePayload = payload.payload ?? payload.data ?? payload;
   const keyboard = messagePayload?.keyboard ?? messagePayload?.input?.keyboard ?? {};
   const mouse = messagePayload?.mouse ?? messagePayload?.input?.mouse ?? {};
+  const distractions = messagePayload?.distractions ?? {};
 
   return {
     keyboard,
     mouse,
+    distractions,
     timestamp: messagePayload?.timestamp ?? payload.timestamp ?? Date.now(),
   };
 }

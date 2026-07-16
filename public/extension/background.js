@@ -15,6 +15,10 @@ let globalState = {
     lastActivityAt: null,
     lastPosition: null
   },
+  distractions: {
+    tabSwitches: 0,
+    windowFocusChanges: 0
+  },
   timestamp: new Date().toISOString()
 };
 
@@ -99,6 +103,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         totalDistance: 0,
         lastActivityAt: null,
         lastPosition: null
+      },
+      distractions: {
+        tabSwitches: 0,
+        windowFocusChanges: 0
       },
       timestamp: new Date().toISOString()
     };
@@ -204,4 +212,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ ok: true, active: isSessionActive });
     return true;
   }
+});
+
+// Tab activity and window focus listeners for distraction tracking
+chrome.tabs.onActivated.addListener(() => {
+  if (!isSessionActive) return;
+  globalState.distractions.tabSwitches += 1;
+  globalState.timestamp = new Date().toISOString();
+  saveState();
+  broadcastState();
+});
+
+chrome.windows.onFocusChanged.addListener(() => {
+  if (!isSessionActive) return;
+  globalState.distractions.windowFocusChanges += 1;
+  globalState.timestamp = new Date().toISOString();
+  saveState();
+  broadcastState();
 });

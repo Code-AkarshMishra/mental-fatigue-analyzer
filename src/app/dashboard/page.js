@@ -13,6 +13,8 @@ import SessionSummary from "@/components/dashboard/SessionSummary";
 import SessionControls from "@/components/dashboard/SessionControls";
 import WellnessNudge from "@/components/dashboard/WellnessNudge";
 import InstallExtensionModal from "@/components/dashboard/InstallExtensionModal";
+import DashboardCharts from "@/components/dashboard/DashboardCharts";
+import CircularMetrics from "@/components/dashboard/CircularMetrics";
 
 import useKeyboardTracker from "@/hooks/useKeyboardTracker";
 import useMouseTracker from "@/hooks/useMouseTracker";
@@ -23,141 +25,23 @@ const STORAGE_KEY = "neurotrack_session_events";
 
 const taskStandards = {
   student: {
-    reading: {
-      minWpm: 0,
-      minMouseEvents: 2,
-      idleGraceSeconds: 150,
-      description: "Reading is judged mainly by steady attention and low idle time.",
-      scoring: [
-        "Low idle time keeps productivity high",
-        "Mouse movement is a secondary signal",
-        "Typing speed is not the main driver",
-      ],
-    },
-    lecture: {
-      minWpm: 0,
-      minMouseEvents: 1,
-      idleGraceSeconds: 180,
-      description: "Lecture watching is judged by passive engagement and calm focus.",
-      scoring: [
-        "Stable attention matters more than typing",
-        "Long idle periods may indicate passive watching",
-        "Fatigue risk rises when attention drops suddenly",
-      ],
-    },
-    writing: {
-      minWpm: 18,
-      minMouseEvents: 3,
-      idleGraceSeconds: 90,
-      description: "Writing is judged by sustained typing pace and lower error frequency.",
-      scoring: [
-        "Typing pace is the main productivity signal",
-        "Backspaces and long pauses raise fatigue risk",
-        "Mouse movement supports active editing",
-      ],
-    },
-    reporting: {
-      minWpm: 16,
-      minMouseEvents: 4,
-      idleGraceSeconds: 90,
-      description: "Reporting is judged by steady typing flow and structured work rhythm.",
-      scoring: [
-        "Typing pace matters, but consistency matters more",
-        "Moderate mouse activity suggests document work",
-        "Long idle periods suggest a pause or review cycle",
-      ],
-    },
-    coding: {
-      minWpm: 12,
-      minMouseEvents: 4,
-      idleGraceSeconds: 100,
-      description: "Coding is judged by active typing, editing, and navigation rhythm.",
-      scoring: [
-        "Typing and mouse activity both matter",
-        "Frequent navigation indicates active problem solving",
-        "Long pauses or low movement may suggest friction",
-      ],
-    },
-    designing: {
-      minWpm: 0,
-      minMouseEvents: 10,
-      idleGraceSeconds: 90,
-      description: "Designing is judged by sustained cursor movement and visual exploration.",
-      scoring: [
-        "Mouse activity is the biggest driver",
-        "Typing is secondary",
-        "High movement with low idle time suggests active design work",
-      ],
-    },
+    coding: { minWpm: 12, minMouseEvents: 15, idleGraceSeconds: 120, description: "Student Coding is evaluated on active syntax writing, moderate cursor movements, and long thinking times.", scoring: ["Thinking pauses are normal up to 120s and do not penalize you immediately.", "Frequent tab switching suggests distraction and reduces productivity.", "Both typing and scrolling are weighted to measure problem-solving flow."] },
+    reading: { minWpm: 0, minMouseEvents: 10, idleGraceSeconds: 180, description: "Student Reading focuses on scrolling activity and stable visual attention without context-switching.", scoring: ["Scrolling and text selection are highly rewarded.", "Generous idle grace time of 180 seconds to allow quiet reading.", "High penalty for leaving the reading tab."] },
+    writing: { minWpm: 20, minMouseEvents: 5, idleGraceSeconds: 60, description: "Student Writing demands active drafting, high typing speed, and low correction ratios.", scoring: ["Typing pace (WPM) is the primary driver of productivity.", "Low idle tolerance: pauses longer than 60s are penalized.", "Excessive backspaces raise fatigue warnings."] },
+    meeting: { minWpm: 0, minMouseEvents: 2, idleGraceSeconds: 480, description: "Student Meetings prioritize session continuity, listening focus, and low distraction.", scoring: ["Productivity is judged by keeping the tab active and visible.", "Idle timer has an extremely high grace period (480s).", "Active listening is assumed as long as tab focus is maintained."] },
+    designing: { minWpm: 0, minMouseEvents: 50, idleGraceSeconds: 90, description: "Student Designing is judged by mouse movement density, canvas navigation, and tool usage.", scoring: ["Continuous mouse operations are highly valued.", "Short thinking intervals (90s grace) are permitted.", "Mouse idle time degrades focus scores quickly."] },
+    lecture: { minWpm: 0, minMouseEvents: 2, idleGraceSeconds: 300, description: "Student Lecture watching rewards sustained video focus and sparse note-taking.", scoring: ["Focus continuity is key; tab switching is heavily penalized.", "Large idle grace period (300s) to accommodate video watching.", "Short keystroke bursts are recognized as note taking."] },
+    reporting: { minWpm: 15, minMouseEvents: 10, idleGraceSeconds: 90, description: "Student Reporting represents structured document work, requiring balanced keyboard and mouse.", scoring: ["Moderate, stable typing and active mouse editing.", "Distractions count triggers standard focus penalties.", "Short idle grace (90s) for reviewing drafts."] },
   },
   developer: {
-    reading: {
-      minWpm: 0,
-      minMouseEvents: 2,
-      idleGraceSeconds: 150,
-      description: "Reading is judged mainly by steady attention and low idle time.",
-      scoring: [
-        "Low idle time keeps productivity high",
-        "Mouse movement is a secondary signal",
-        "Typing speed is not the main driver",
-      ],
-    },
-    lecture: {
-      minWpm: 0,
-      minMouseEvents: 1,
-      idleGraceSeconds: 180,
-      description: "Lecture watching is judged by passive engagement and calm focus.",
-      scoring: [
-        "Stable attention matters more than typing",
-        "Long idle periods may indicate passive watching",
-        "Fatigue risk rises when attention drops suddenly",
-      ],
-    },
-    writing: {
-      minWpm: 20,
-      minMouseEvents: 4,
-      idleGraceSeconds: 90,
-      description: "Writing is judged by sustained typing pace and lower error frequency.",
-      scoring: [
-        "Typing pace is the main productivity signal",
-        "Backspaces and long pauses raise fatigue risk",
-        "Mouse movement supports active editing",
-      ],
-    },
-    reporting: {
-      minWpm: 18,
-      minMouseEvents: 4,
-      idleGraceSeconds: 90,
-      description: "Reporting is judged by steady typing flow and structured work rhythm.",
-      scoring: [
-        "Typing pace matters, but consistency matters more",
-        "Moderate mouse activity suggests document work",
-        "Long idle periods suggest a pause or review cycle",
-      ],
-    },
-    coding: {
-      minWpm: 14,
-      minMouseEvents: 5,
-      idleGraceSeconds: 100,
-      description: "Coding is judged by active typing, editing, and navigation rhythm.",
-      scoring: [
-        "Typing and mouse activity both matter",
-        "Frequent navigation indicates active problem solving",
-        "Long pauses or low movement may suggest friction",
-      ],
-    },
-    designing: {
-      minWpm: 0,
-      minMouseEvents: 12,
-      idleGraceSeconds: 90,
-      description: "Designing is judged by sustained cursor movement and visual exploration.",
-      scoring: [
-        "Mouse activity is the biggest driver",
-        "Typing is secondary",
-        "High movement with low idle time suggests active design work",
-      ],
-    },
-  },
+    coding: { minWpm: 15, minMouseEvents: 20, idleGraceSeconds: 150, description: "Developer Coding requires active writing, frequent IDE navigation, and deep concentration.", scoring: ["Ample thinking grace time (150s) given for complex design thinking.", "Tab switches are penalized heavily as distractions.", "Keyboard intervals are closely monitored for fatigue indicator."] },
+    reading: { minWpm: 0, minMouseEvents: 12, idleGraceSeconds: 180, description: "Developer Reading focuses on reviewing documentation, PRs, and architectural texts.", scoring: ["Document scrolling and text selection are primary inputs.", "Low typing does not penalize reading productivity.", "Generous 180s idle grace to understand complex API docs."] },
+    writing: { minWpm: 25, minMouseEvents: 6, idleGraceSeconds: 90, description: "Developer Writing targets specs writing, markdown documentation, or emails.", scoring: ["WPM and Keystroke count are heavily weighted.", "Typing intervals are checked for continuous flow.", "Pauses beyond 90s indicate disruption of drafting."] },
+    meeting: { minWpm: 0, minMouseEvents: 2, idleGraceSeconds: 600, description: "Developer Meetings measure active online presence, call participation, and screen visibility.", scoring: ["Productivity is determined by keeping the application active.", "Extremely high idle grace (600s) to watch screen shares.", "Tab blurs reduce focus score aggressively."] },
+    designing: { minWpm: 0, minMouseEvents: 60, idleGraceSeconds: 90, description: "Developer Designing evaluates layout planning, UI prototyping, and Figma interactions.", scoring: ["Continuous mouse movements and actions are highly rewarded.", "Short thinking intervals (90s grace) are normal.", "Low typing is expected and doesn't penalize score."] },
+    lecture: { minWpm: 0, minMouseEvents: 2, idleGraceSeconds: 300, description: "Developer Lecture covers video learning, technical tutorials, and talks.", scoring: ["Session duration and screen focus are the primary indicators.", "Video watching is accommodated with 300s idle grace.", "Note-taking or code-along typing raises productivity."] },
+    reporting: { minWpm: 18, minMouseEvents: 12, idleGraceSeconds: 90, description: "Developer Reporting stands for status reports, Jira updates, and analytics.", scoring: ["Active documentation and reporting metrics are evaluated.", "Balanced typing speed and scroll activity.", "Idle grace is set to 90s."] },
+  }
 };
 
 export default function DashboardPage() {
@@ -179,6 +63,9 @@ export default function DashboardPage() {
   const [lastSessionSummary, setLastSessionSummary] = useState(null);
   const [extensionConnected, setExtensionConnected] = useState(false);
   const [extensionModalOpen, setExtensionModalOpen] = useState(false);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [windowFocusChangeCount, setWindowFocusChangeCount] = useState(0);
+  const [chartHistory, setChartHistory] = useState([]);
   const lastPromptAtRef = useRef(0);
   const lastWellnessAtRef = useRef(0);
   const lastCameraCheckAtRef = useRef(0);
@@ -190,8 +77,17 @@ export default function DashboardPage() {
 
   const standards = taskStandards[role][task];
   const engagement = useMemo(
-    () => calculateEngagement({ keyboardMetrics, mouseMetrics, standards, task }),
-    [keyboardMetrics, mouseMetrics, standards, task]
+    () => calculateEngagement({ 
+      keyboardMetrics, 
+      mouseMetrics, 
+      standards, 
+      task, 
+      role, 
+      tabSwitchCount, 
+      windowFocusChangeCount, 
+      sessionSeconds: sessionTimer.seconds 
+    }),
+    [keyboardMetrics, mouseMetrics, standards, task, role, tabSwitchCount, windowFocusChangeCount, sessionTimer.seconds]
   );
 
   const appendEvent = useCallback((event) => {
@@ -216,6 +112,9 @@ export default function DashboardPage() {
     setSessionStartAt(now);
     setSessionEndAt(null);
     setBrowserStatus(document.hidden ? "Background tab" : "Visible");
+    setTabSwitchCount(0);
+    setWindowFocusChangeCount(0);
+    setChartHistory([]);
     lastCameraCheckAtRef.current = Date.now();
     setWebcamTrigger((value) => value + 1);
     appendEvent({
@@ -633,13 +532,23 @@ export default function DashboardPage() {
       if (isExtensionSignal) {
         setExtensionConnected(true);
       }
+
+      // Check if we have distraction state from extension
+      if (sessionActive && event?.data?.payload?.distractions) {
+        const extDistractions = event.data.payload.distractions;
+        const extTabs = Number(extDistractions.tabSwitches ?? 0);
+        const extFocus = Number(extDistractions.windowFocusChanges ?? 0);
+        
+        setTabSwitchCount((current) => Math.max(current, extTabs));
+        setWindowFocusChangeCount((current) => Math.max(current, extFocus));
+      }
     };
 
     window.addEventListener("message", handleExtensionMessage);
     window.postMessage({ type: "neurotrack-extension:ping" }, "*");
 
     return () => window.removeEventListener("message", handleExtensionMessage);
-  }, []);
+  }, [sessionActive]);
 
   useEffect(() => {
     if (!sessionActive) return;
@@ -652,25 +561,35 @@ export default function DashboardPage() {
     };
 
     const handleVisibilityChange = () => {
-      const status = document.hidden ? "Background tab" : "Visible";
+      const isHidden = document.hidden;
+      const status = isHidden ? "Background tab" : "Visible";
       setBrowserStatus(status);
-      appendEvent({
-        type: "visibility_changed",
-        status,
-        role,
-        task,
-      });
+      
+      if (isHidden) {
+        setTabSwitchCount((c) => c + 1);
+        appendEvent({
+          type: "tab_switch_detected",
+          status: "Background tab",
+          role,
+          task,
+        });
+      }
     };
 
     const handleWindowFocusChange = () => {
-      const status = document.hasFocus() ? "Visible" : "Background tab";
+      const hasFocus = document.hasFocus();
+      const status = hasFocus ? "Visible" : "Background tab";
       setBrowserStatus(status);
-      appendEvent({
-        type: "visibility_changed",
-        status,
-        role,
-        task,
-      });
+      
+      if (!hasFocus) {
+        setWindowFocusChangeCount((c) => c + 1);
+        appendEvent({
+          type: "window_blur_detected",
+          status: "Background tab",
+          role,
+          task,
+        });
+      }
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -778,7 +697,7 @@ export default function DashboardPage() {
         engagement,
       });
     }
-  }, [appendEvent, engagement, keyboardMetrics.totalKeystrokes, keyboardMetrics.wordsPerMinute, mouseMetrics.idleTime, mouseMetrics.movementEvents, role, sessionActive, sessionTimer.seconds, task]);
+  }, [appendEvent, engagement, keyboardMetrics, mouseMetrics, role, sessionActive, sessionTimer.seconds, task]);
 
   useEffect(() => {
     if (!sessionActive) return;
@@ -807,6 +726,32 @@ export default function DashboardPage() {
     webcamTracker.metrics,
   ]);
 
+  // Periodic timeline history logger for live charting (real-time, no dummy data)
+  useEffect(() => {
+    if (!sessionActive) return;
+
+    const interval = setInterval(() => {
+      const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setChartHistory((prev) => [
+        ...prev,
+        {
+          timeLabel,
+          productivityScore: engagement.productivityScore,
+          distractionScore: engagement.distractionScore,
+          wpm: keyboardMetrics.wordsPerMinute,
+          keystrokes: keyboardMetrics.totalKeystrokes,
+          mouseEvents: mouseMetrics.movementEvents,
+          tabSwitches: tabSwitchCount,
+          windowFocusChanges: windowFocusChangeCount,
+          sessionSeconds: sessionTimer.seconds,
+          idleSeconds: mouseMetrics.idleTime,
+        }
+      ].slice(-50));
+    }, 5000); // Record a sample every 5 seconds for chart timeline
+
+    return () => clearInterval(interval);
+  }, [sessionActive, engagement, keyboardMetrics, mouseMetrics, tabSwitchCount, windowFocusChangeCount, sessionTimer.seconds]);
+
   return (
     <main className="app-shell">
       <div className="app-container space-y-6 py-6 sm:py-8 lg:py-10">
@@ -823,20 +768,20 @@ export default function DashboardPage() {
           onInstallExtension={() => setExtensionModalOpen(true)}
         />
 
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/70 px-5 py-4 text-sm text-slate-200 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="surface-card px-5 py-4 text-sm text-[var(--text-secondary)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <p className="font-semibold text-white flex items-center gap-2">
-              <span className={`h-2.5 w-2.5 rounded-full ${extensionConnected ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <p className="font-semibold text-[var(--foreground)] flex items-center gap-2">
+              <span className={`h-2.5 w-2.5 rounded-full ${extensionConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
               Browser extension bridge: {extensionConnected ? "Connected" : "Waiting for extension"}
             </p>
-            <p className="mt-1.5 text-slate-400 leading-relaxed">
+            <p className="mt-1.5 text-[var(--text-secondary)] leading-relaxed">
               Real-time keyboard and mouse activity from the browser will be merged into this session once the extension is installed.
             </p>
           </div>
           <button 
             type="button" 
             onClick={() => setExtensionModalOpen(true)}
-            className="rounded-xl bg-blue-600 hover:bg-blue-500 transition px-4 py-2.5 text-xs font-bold text-white shadow-sm shrink-0 self-start md:self-auto"
+            className="rounded-xl bg-blue-600 hover:bg-blue-500 dark:bg-blue-700 dark:hover:bg-blue-600 transition px-4 py-2.5 text-xs font-bold text-white shadow-sm shrink-0 self-start md:self-auto"
           >
             How to Install Extension
           </button>
@@ -857,6 +802,27 @@ export default function DashboardPage() {
           webcamMetrics={webcamTracker.metrics}
           onRoleChange={setRole}
           onTaskChange={setTask}
+          tabSwitchCount={tabSwitchCount}
+          windowFocusChangeCount={windowFocusChangeCount}
+          accumulatedIdleTime={mouseMetrics.idleTime}
+          activeWorkingTime={Math.max(0, sessionTimer.seconds - mouseMetrics.idleTime)}
+          distractionScore={engagement.distractionScore}
+          focusPercentage={engagement.productivityScore}
+        />
+
+        <CircularMetrics
+          sessionActive={sessionActive}
+          productivityScore={engagement.productivityScore}
+          fatigueRisk={engagement.fatigueRisk}
+          wpm={keyboardMetrics.wordsPerMinute}
+          activeWorkingTime={Math.max(0, sessionTimer.seconds - mouseMetrics.idleTime)}
+          accumulatedIdleTime={mouseMetrics.idleTime}
+          standards={standards}
+        />
+
+        <DashboardCharts
+          history={chartHistory}
+          sessionActive={sessionActive}
         />
 
         <LiveWebcamPreview
@@ -909,47 +875,137 @@ export default function DashboardPage() {
   );
 }
 
-function calculateEngagement({ keyboardMetrics, mouseMetrics, standards, task }) {
-  const typingScore =
-    standards.minWpm === 0
-      ? 100
-      : Math.min(100, Math.round((keyboardMetrics.wordsPerMinute / standards.minWpm) * 100));
-  const mouseScore = Math.min(
+const SCORING_PROFILES = {
+  student: {
+    coding: { kbWeight: 0.40, mouseWeight: 0.30, continuityWeight: 0.30, tabPenalty: 15, focusBlurPenalty: 10 },
+    reading: { kbWeight: 0.10, mouseWeight: 0.65, continuityWeight: 0.25, tabPenalty: 20, focusBlurPenalty: 12 },
+    writing: { kbWeight: 0.55, mouseWeight: 0.20, continuityWeight: 0.25, tabPenalty: 10, focusBlurPenalty: 8 },
+    meeting: { kbWeight: 0.05, mouseWeight: 0.15, continuityWeight: 0.80, tabPenalty: 15, focusBlurPenalty: 10 },
+    designing: { kbWeight: 0.10, mouseWeight: 0.70, continuityWeight: 0.20, tabPenalty: 10, focusBlurPenalty: 8 },
+    lecture: { kbWeight: 0.25, mouseWeight: 0.10, continuityWeight: 0.65, tabPenalty: 20, focusBlurPenalty: 12 },
+    reporting: { kbWeight: 0.35, mouseWeight: 0.30, continuityWeight: 0.35, tabPenalty: 10, focusBlurPenalty: 8 },
+  },
+  developer: {
+    coding: { kbWeight: 0.45, mouseWeight: 0.30, continuityWeight: 0.25, tabPenalty: 15, focusBlurPenalty: 10 },
+    reading: { kbWeight: 0.10, mouseWeight: 0.70, continuityWeight: 0.20, tabPenalty: 15, focusBlurPenalty: 12 },
+    writing: { kbWeight: 0.55, mouseWeight: 0.20, continuityWeight: 0.25, tabPenalty: 10, focusBlurPenalty: 8 },
+    meeting: { kbWeight: 0.05, mouseWeight: 0.10, continuityWeight: 0.85, tabPenalty: 15, focusBlurPenalty: 10 },
+    designing: { kbWeight: 0.10, mouseWeight: 0.75, continuityWeight: 0.15, tabPenalty: 10, focusBlurPenalty: 8 },
+    lecture: { kbWeight: 0.20, mouseWeight: 0.10, continuityWeight: 0.70, tabPenalty: 20, focusBlurPenalty: 12 },
+    reporting: { kbWeight: 0.40, mouseWeight: 0.25, continuityWeight: 0.35, tabPenalty: 10, focusBlurPenalty: 8 },
+  }
+};
+
+function calculateEngagement({ 
+  keyboardMetrics, 
+  mouseMetrics, 
+  standards, 
+  task, 
+  role, 
+  tabSwitchCount, 
+  windowFocusChangeCount, 
+  sessionSeconds 
+}) {
+  const profile = SCORING_PROFILES[role]?.[task] || {
+    kbWeight: 0.33,
+    mouseWeight: 0.33,
+    continuityWeight: 0.34,
+    minWpm: 10,
+    minMouse: 10,
+    idleGrace: 90,
+    tabPenalty: 10,
+    focusBlurPenalty: 8
+  };
+
+  // Keyboard Score
+  let kbScore = 0;
+  if (standards.minWpm === 0) {
+    kbScore = 100;
+  } else {
+    const typingRatio = keyboardMetrics.wordsPerMinute / standards.minWpm;
+    kbScore = Math.min(100, Math.round(typingRatio * 100));
+    
+    if (sessionSeconds > 0) {
+      const expectedTotalKeys = (sessionSeconds * (standards.minWpm * 5 / 60));
+      const keyRatio = keyboardMetrics.totalKeystrokes / Math.max(1, expectedTotalKeys);
+      kbScore = Math.max(kbScore, Math.min(100, Math.round(keyRatio * 100)));
+    }
+  }
+
+  // Mouse Score
+  let mouseScore = 0;
+  if (standards.minMouseEvents === 0) {
+    mouseScore = 100;
+  } else {
+    const expectedEvents = (sessionSeconds * (standards.minMouseEvents / 60));
+    const mouseRatio = mouseMetrics.movementEvents / Math.max(1, expectedEvents);
+    mouseScore = Math.min(100, Math.round(mouseRatio * 100));
+    
+    if (standards.minMouseEvents <= 2 && mouseMetrics.movementEvents >= 1) {
+      mouseScore = 100;
+    }
+  }
+
+  // Focus Continuity Score
+  const activeWorkingTime = Math.max(0, sessionSeconds - mouseMetrics.idleTime);
+  const focusRatio = activeWorkingTime / Math.max(1, sessionSeconds);
+  const continuityScore = Math.round(focusRatio * 100);
+
+  // Distraction Score
+  const distractionScore = Math.min(
     100,
-    Math.round((mouseMetrics.movementEvents / Math.max(standards.minMouseEvents, 1)) * 100)
+    (tabSwitchCount * profile.tabPenalty) + (windowFocusChangeCount * profile.focusBlurPenalty)
   );
-  const idlePenalty = Math.min(
-    45,
-    Math.round((mouseMetrics.idleTime / standards.idleGraceSeconds) * 45)
-  );
-  const readingModeBonus = ["reading", "lecture"].includes(task) ? 20 : 0;
-  const productivityScore = Math.max(
-    0,
-    Math.min(100, Math.round((typingScore * 0.45 + mouseScore * 0.35 + readingModeBonus) - idlePenalty))
-  );
+
+  // Idle Penalty
+  let idlePenalty = 0;
+  if (mouseMetrics.idleTime > standards.idleGraceSeconds) {
+    const excessIdle = mouseMetrics.idleTime - standards.idleGraceSeconds;
+    idlePenalty = Math.min(50, Math.round((excessIdle / 30) * 15));
+  }
+
+  // Weighted Productivity Score
+  const weightedScore = 
+    (kbScore * profile.kbWeight) + 
+    (mouseScore * profile.mouseWeight) + 
+    (continuityScore * profile.continuityWeight);
+
+  const distractionDiscount = distractionScore * 0.4;
+  let productivityScore = Math.max(0, Math.min(100, Math.round(weightedScore - distractionDiscount - idlePenalty)));
+
+  if (sessionSeconds < 15) {
+    productivityScore = 100;
+  }
 
   const engagementState =
     mouseMetrics.idleTime > standards.idleGraceSeconds
       ? "Possibly idle"
-      : productivityScore < 35
+      : productivityScore < 40
       ? "Needs confirmation"
       : productivityScore > 75
       ? "Focused"
       : "Active";
 
-  const fatigueRisk =
-    productivityScore < 25 || mouseMetrics.idleTime > standards.idleGraceSeconds * 1.5
-      ? "High"
-      : keyboardMetrics.backspaceCount > 25 || keyboardMetrics.averageInterval > 1800
-      ? "Elevated"
-      : productivityScore < 45
-      ? "Watch"
-      : "Normal";
+  const hasHighBackspace = 
+    keyboardMetrics.totalKeystrokes > 15 && 
+    (keyboardMetrics.backspaceCount / keyboardMetrics.totalKeystrokes) > 0.18;
+  const hasSlowIntervals = keyboardMetrics.averageInterval > 2000;
+
+  let fatigueRisk = "Normal";
+  if (productivityScore < 30 || mouseMetrics.idleTime > standards.idleGraceSeconds * 1.5) {
+    fatigueRisk = "High";
+  } else if (hasHighBackspace || hasSlowIntervals) {
+    fatigueRisk = "Elevated";
+  } else if (productivityScore < 50) {
+    fatigueRisk = "Watch";
+  }
 
   return {
     productivityScore,
+    distractionScore,
     engagementState,
     fatigueRisk,
     standards,
+    focusPercentage: productivityScore
   };
 }
