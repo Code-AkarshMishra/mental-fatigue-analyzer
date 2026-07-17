@@ -15,6 +15,8 @@ import WellnessNudge from "@/components/dashboard/WellnessNudge";
 import InstallExtensionModal from "@/components/dashboard/InstallExtensionModal";
 import DashboardCharts from "@/components/dashboard/DashboardCharts";
 import CircularMetrics from "@/components/dashboard/CircularMetrics";
+import SessionHistory from "@/components/dashboard/SessionHistory";
+import { downloadSessionCSV, downloadHistoryCSV } from "@/services/csvExporter";
 
 import useKeyboardTracker from "@/hooks/useKeyboardTracker";
 import useMouseTracker from "@/hooks/useMouseTracker";
@@ -61,6 +63,11 @@ export default function DashboardPage() {
   const [sessionStartAt, setSessionStartAt] = useState(null);
   const [sessionEndAt, setSessionEndAt] = useState(null);
   const [lastSessionSummary, setLastSessionSummary] = useState(null);
+  const [sessionHistory, setSessionHistory] = useState(() => {
+    if (typeof window === "undefined") return [];
+    const stored = window.localStorage.getItem("neurotrack_sessions");
+    return stored ? JSON.parse(stored) : [];
+  });
   const [extensionConnected, setExtensionConnected] = useState(false);
   const [extensionModalOpen, setExtensionModalOpen] = useState(false);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
@@ -128,19 +135,68 @@ export default function DashboardPage() {
     }
   };
 
-  const stopSession = () => {
-    const now = new Date().toISOString();
-    setLastSessionSummary({
-      durationFormatted: sessionTimer.formattedTime,
-      durationSeconds: sessionTimer.seconds,
-      productivityScore: engagement.productivityScore,
-      fatigueRisk: engagement.fatigueRisk,
-      engagementState: engagement.engagementState,
+  const buildSessionSummaryObject = (isStopped = false, endTime = null) => {
+    const durationSeconds = sessionTimer.seconds;
+    const durationFormatted = sessionTimer.formattedTime;
+    return {
+      id: `session-${Date.now()}`,
       role,
       task,
       sessionStartAt,
-      sessionEndAt: now,
+      sessionEndAt: endTime || new Date().toISOString(),
+      durationSeconds,
+      durationFormatted,
+      productivityScore: engagement.productivityScore,
+      fatigueRisk: engagement.fatigueRisk,
+      engagementState: engagement.engagementState,
+      totalKeystrokes: keyboardMetrics.totalKeystrokes,
+      backspaceCount: keyboardMetrics.backspaceCount,
+      wordsPerMinute: keyboardMetrics.wordsPerMinute,
+      averageInterval: keyboardMetrics.averageInterval,
+      mouseClicks: mouseMetrics.clickCount,
+      mouseDistance: mouseMetrics.totalDistance,
+      mouseSpeed: mouseMetrics.movementSpeed,
+      mouseIdleTime: mouseMetrics.idleTime,
+      tabSwitchCount: tabSwitchCount,
+      windowFocusChangeCount: windowFocusChangeCount,
+      webcamSnapshots: webcamTracker.metrics.snapshotCount,
+    };
+  };
+
+  const saveSessionLocallyOnServer = async (summary) => {
+    try {
+      const response = await fetch("/api/save-session-csv", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(summary),
+      });
+      const data = await response.json();
+      if (data.success) {
+        console.log("CSV auto-saved successfully on server:", data.path);
+        setLastSessionSummary(prev => prev && prev.id === summary.id ? { ...prev, autoSaved: true, filename: data.filename } : prev);
+      }
+    } catch (error) {
+      console.error("Auto-save CSV failed:", error);
+    }
+  };
+
+  const stopSession = () => {
+    const now = new Date().toISOString();
+    const currentSessionSummary = buildSessionSummaryObject(true, now);
+
+    setLastSessionSummary(currentSessionSummary);
+    setSessionHistory((prevHistory) => {
+      const updated = [currentSessionSummary, ...prevHistory];
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("neurotrack_sessions", JSON.stringify(updated));
+      }
+      return updated;
     });
+
+    saveSessionLocallyOnServer(currentSessionSummary);
+
     appendEvent({
       type: "session_stopped",
       role,
@@ -156,6 +212,35 @@ export default function DashboardPage() {
     if (typeof window !== "undefined") {
       window.postMessage({ type: "neurotrack-extension:stop-session" }, "*");
     }
+  };
+
+  const downloadCurrentSessionCSV = () => {
+    let summary = lastSessionSummary;
+    if (sessionActive || !summary) {
+      summary = buildSessionSummaryObject();
+    }
+    downloadSessionCSV(summary, `Session-${summary.task}-${Date.now()}.csv`);
+  };
+
+  const downloadHistoryCSVReport = () => {
+    downloadHistoryCSV(sessionHistory, `SessionHistory-${Date.now()}.csv`);
+  };
+
+  const clearSessionHistory = () => {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("neurotrack_sessions");
+    }
+    setSessionHistory([]);
+  };
+
+  const deleteSession = (sessionId) => {
+    setSessionHistory((prev) => {
+      const updated = prev.filter((s) => s.id !== sessionId);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("neurotrack_sessions", JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   const buildDetailedReport = () => {
@@ -765,6 +850,7 @@ export default function DashboardPage() {
           startSession={startSession}
           stopSession={stopSession}
           downloadReport={downloadReport}
+          downloadCSVReport={downloadCurrentSessionCSV}
           onInstallExtension={() => setExtensionModalOpen(true)}
         />
 
@@ -831,6 +917,13 @@ export default function DashboardPage() {
         />
 
         {!sessionActive && <SessionSummary summary={lastSessionSummary} />}
+
+        <SessionHistory
+          history={sessionHistory}
+          onClearHistory={clearSessionHistory}
+          onDeleteSession={deleteSession}
+          onExportHistoryCSV={downloadHistoryCSVReport}
+        />
       </div>
 
       <ActivityPrompt

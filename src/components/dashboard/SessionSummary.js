@@ -25,6 +25,15 @@ export default function SessionSummary({ summary }) {
         <Metric icon={BrainCircuit} title="Fatigue Risk" value={summary.fatigueRisk} />
         <Metric icon={Target} title="Engagement" value={summary.engagementState} />
       </div>
+
+      {summary.autoSaved && (
+        <div className="mt-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50 p-4 text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+          <span>
+            Session CSV auto-saved to folder: <strong className="font-mono text-xs select-all">{`sessions/${summary.filename}`}</strong>
+          </span>
+        </div>
+      )}
     </section>
   );
 }

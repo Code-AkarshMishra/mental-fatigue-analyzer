@@ -1,0 +1,2 @@
+Session ID,Start Time,End Time,Role,Task,Duration (Seconds),Duration (Formatted),Productivity Score (%),Fatigue Risk,Engagement State,Total Keystrokes,Backspace Count,Typing Speed (WPM),Avg Key Interval (ms),Mouse Clicks,Mouse Distance (px),Mouse Speed (px/ms),Mouse Idle Time (Seconds),Tab Switches,Window Focus Changes,Webcam Snapshots
+session-1784301826726,2026-07-17T15:22:14.303Z,2026-07-17T15:23:46.726Z,student,reading,92,00:01:32,60,Normal,Active,24,0,3,834,27,14857,0,0,4,6,2

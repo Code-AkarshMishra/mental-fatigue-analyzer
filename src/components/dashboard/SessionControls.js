@@ -5,6 +5,7 @@ export default function SessionControls({
   startSession,
   stopSession,
   downloadReport,
+  downloadCSVReport,
   onInstallExtension,
 }) {
   return (
@@ -42,7 +43,12 @@ export default function SessionControls({
 
           <button className="btn-secondary" type="button" onClick={downloadReport}>
             <Download size={18} aria-hidden="true" />
-            <span>Download Report</span>
+            <span>Download PDF</span>
+          </button>
+
+          <button className="btn-secondary" type="button" onClick={downloadCSVReport}>
+            <Download size={18} aria-hidden="true" />
+            <span>Download CSV</span>
           </button>
         </div>
       </div>
