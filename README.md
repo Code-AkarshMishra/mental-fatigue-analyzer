@@ -103,7 +103,7 @@ npm run dev
 Starts the local development server.
 
 ```bash
-npm run build
+npm run build -
 ```
 
 Creates an optimized production build.
