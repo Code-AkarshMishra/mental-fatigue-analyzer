@@ -1,5 +1,5 @@
 # NeuroTrack AI 
-(Cognitive Load Analyzer)
+{Cognitive Load Analyzer}
 
 NeuroTrack AI is a Cognitive Load Analyzer and Mental Fatigue Analyzer built with Next.js. It monitors user interaction signals during an active session and presents them in a modern dashboard for focus, workload, and fatigue awareness.
 
