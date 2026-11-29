@@ -63,7 +63,7 @@ src/
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Home and product overview |
+| `/` | Home and product overviews |
 | `/dashboard` | Live cognitive load and fatigue monitoring dashboard |
 | `/documentation` | Project documentation page |
 | `/login` | Login form UI |
